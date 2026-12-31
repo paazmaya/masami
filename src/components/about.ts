@@ -10,8 +10,15 @@ import thirdParty from "../notices/THIRD-PARTY-NOTICES.txt?raw";
 
 export function renderAbout(info: AppInfo, locale: SupportedLocale): HTMLElement {
   const root = element("div", "form-grid");
+  const illustration = element("img", "about-illustration");
+  illustration.src = "/images/masami-wide.png";
+  illustration.alt = "masami recording a transcript outdoors in Nara";
+  illustration.width = 1536;
+  illustration.height = 1024;
+  illustration.decoding = "async";
   const heading = element("h1", "panel-heading", localise(locale, "about"));
   root.append(
+    illustration,
     heading,
     element("p", undefined, `${info.name} ${info.version}`),
     element("p", undefined, info.description),

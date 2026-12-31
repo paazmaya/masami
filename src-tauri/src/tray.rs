@@ -11,7 +11,7 @@ const TRAY_ID: &str = "masami-tray";
 pub fn create<R: Runtime>(app: &AppHandle<R>, snapshot: &AppSnapshot) -> AppResult<()> {
     let menu = menu_for(app, snapshot, "auto")?;
     TrayIconBuilder::with_id(TRAY_ID)
-        .icon(icon(snapshot.state))
+        .icon(icon(snapshot.state)?)
         .tooltip("masami")
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -77,7 +77,7 @@ pub fn update_menu<R: Runtime>(
     let menu = menu_for(app, snapshot, &locale)?;
     tray.set_menu(Some(menu))
         .map_err(|_| AppError::new("trayUpdateFailed"))?;
-    tray.set_icon(Some(icon(snapshot.state)))
+    tray.set_icon(Some(icon(snapshot.state)?))
         .map_err(|_| AppError::new("trayUpdateFailed"))
 }
 
@@ -129,30 +129,29 @@ pub fn show_settings<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-fn icon(state: AppState) -> Image<'static> {
-    let (red, green, blue) = match crate::app_state::icon_color(state) {
-        IconColor::Blue => (47, 122, 212),
-        IconColor::Red => (214, 47, 58),
-        IconColor::Yellow => (215, 173, 40),
-        IconColor::Violet => (123, 79, 184),
-    };
-    const SIZE: u32 = 64;
-    let mut rgba = vec![0_u8; (SIZE * SIZE * 4) as usize];
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            let dx = x as i64 - (SIZE / 2) as i64;
-            let dy = y as i64 - (SIZE / 2) as i64;
-            let distance = (dx * dx + dy * dy) as f64;
-            let index = ((y * SIZE + x) * 4) as usize;
-            if distance <= 23.0_f64.powi(2) {
-                rgba[index] = red;
-                rgba[index + 1] = green;
-                rgba[index + 2] = blue;
-                rgba[index + 3] = 255;
-            }
-        }
+fn icon(state: AppState) -> AppResult<Image<'static>> {
+    let bytes = icon_bytes(crate::app_state::icon_color(state));
+    Image::from_bytes(bytes).map_err(|_| AppError::new("trayUnavailable"))
+}
+
+#[cfg(target_os = "macos")]
+fn icon_bytes(color: IconColor) -> &'static [u8] {
+    match color {
+        IconColor::Blue => include_bytes!("../icons/tray-blue@2x.png"),
+        IconColor::Red => include_bytes!("../icons/tray-red@2x.png"),
+        IconColor::Yellow => include_bytes!("../icons/tray-yellow@2x.png"),
+        IconColor::Violet => include_bytes!("../icons/tray-violet@2x.png"),
     }
-    Image::new_owned(rgba, SIZE, SIZE)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn icon_bytes(color: IconColor) -> &'static [u8] {
+    match color {
+        IconColor::Blue => include_bytes!("../icons/tray-blue.png"),
+        IconColor::Red => include_bytes!("../icons/tray-red.png"),
+        IconColor::Yellow => include_bytes!("../icons/tray-yellow.png"),
+        IconColor::Violet => include_bytes!("../icons/tray-violet.png"),
+    }
 }
 
 struct Labels {

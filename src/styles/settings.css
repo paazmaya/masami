@@ -216,6 +216,14 @@ select {
   gap: 0.8rem;
 }
 
+.about-illustration {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
 .offline-notice {
   max-height: 18rem;
   overflow: auto;

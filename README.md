@@ -1,5 +1,7 @@
 # masami
 
+![masami recording a transcript outdoors in Nara](public/images/masami-wide.png)
+
 masami is a lightweight, local-first desktop app that records the default
 microphone, transcribes speech locally with TinyASR, and publishes a TXT or
 Markdown transcript to a configured folder.
