@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "ignorePatterns": [
+    "PLAN.md",
+    "src/notices/TinyASR-attribution.md",
+    "src/notices/YODAS-v3-attribution.md",
+    "src-tauri/src/transcription/model-catalog.json"
+  ]
+}

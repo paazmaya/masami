@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    outputs:
+      app: ${{ steps.scope.outputs.app }}
+    steps:
+      - name: Checkout
+        uses: chainguard-actions/actions-checkout@37298d8de412b35988dd165ffae45f45b329d365
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Determine changed scope
+        id: scope
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            git fetch --no-tags origin "${{ github.event.pull_request.base.sha }}"
+            files=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "$GITHUB_SHA")
+          else
+            files=$(git diff --name-only HEAD^ HEAD)
+          fi
+          if grep -Ev '(^docs/|(^|/)README\.md$|(^|/)PLAN\.md$|^LICENSE$)' <<<"$files" | grep -q .; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "app=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install Linux native prerequisites
+        if: steps.scope.outputs.app == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libasound2-dev libayatana-appindicator3-dev libgtk-3-dev \
+            libwebkit2gtk-4.1-dev librsvg2-dev patchelf
+      - name: Setup Node
+        if: steps.scope.outputs.app == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 26
+          cache: npm
+      - name: Setup Rust
+        if: steps.scope.outputs.app == 'true'
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        with:
+          toolchain: stable
+          components: clippy,rustfmt
+      - name: Install frontend dependencies
+        if: steps.scope.outputs.app == 'true'
+        run: npm ci --registry=https://registry.npmjs.org
+      - name: Frontend checks
+        if: steps.scope.outputs.app == 'true'
+        run: |
+          npm run format:check --registry=https://registry.npmjs.org
+          npm run lint --registry=https://registry.npmjs.org
+          npm run build --registry=https://registry.npmjs.org
+          npm test --registry=https://registry.npmjs.org
+          npm audit --registry=https://registry.npmjs.org
+      - name: Install Rust validation tools
+        if: steps.scope.outputs.app == 'true'
+        run: |
+          cargo install --locked cargo-deny
+          cargo install --locked cargo-nextest
+          cargo install --locked cargo-llvm-cov
+      - name: Rust checks
+        if: steps.scope.outputs.app == 'true'
+        run: |
+          cargo fmt --manifest-path src-tauri/Cargo.toml --package masami -- --check
+          cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --no-deps -- -D warnings
+          cargo deny --manifest-path src-tauri/Cargo.toml check
+          cargo llvm-cov nextest --manifest-path src-tauri/Cargo.toml --workspace --lcov --output-path lcov.info
+      - name: Upload frontend and Rust coverage
+        if: steps.scope.outputs.app == 'true' && github.event_name == 'push'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: coverage
+          path: |
+            coverage/
+            lcov.info
+      - name: Upload existing coverage to SonarCloud
+        if: >-
+          steps.scope.outputs.app == 'true' &&
+          github.event_name == 'push' &&
+          env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  native-smoke:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.base_ref == 'main' &&
+      needs.validate.outputs.app == 'true'
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: chainguard-actions/actions-checkout@37298d8de412b35988dd165ffae45f45b329d365
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 26
+          cache: npm
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+        with:
+          toolchain: stable
+      - name: Install frontend dependencies
+        run: npm ci --registry=https://registry.npmjs.org
+      - name: Compile native shell
+        run: cargo check --manifest-path src-tauri/Cargo.toml --all-targets

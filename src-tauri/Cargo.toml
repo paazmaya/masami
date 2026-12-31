@@ -1,0 +1,67 @@
+[package]
+name = "masami"
+version = "0.1.0"
+description = "Local-first speech-to-text desktop app"
+authors = ["Juga Paazmaya"]
+license = "MIT"
+repository = "https://github.com/paazmaya/masami"
+edition = "2024"
+rust-version = "1.90"
+
+[lib]
+name = "masami_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+cap-std = "3.4"
+cpal = "0.18.2"
+crossbeam-channel = "0.5"
+directories = "6"
+flate2 = "1.1"
+fs2 = "0.4"
+hex = "0.4"
+hound = "3.5"
+jiff = "0.2"
+reqwest = { version = "0.13", default-features = false, features = [
+  "json",
+  "rustls",
+  "rustls-native-certs",
+  "stream",
+] }
+rubato = "5.2.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tauri = { version = "2.13.1", features = ["tray-icon"] }
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-notification = "2.8.1"
+tauri-plugin-opener = "2.7.3"
+tauri-plugin-single-instance = "2.5.5"
+thiserror = "2"
+tinyasr = { git = "https://github.com/dkaraush/tinyasr", rev = "c2e03f26442ab2e4b9e14c3919a85eede2f86d84" }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "rt-multi-thread", "sync", "time"] }
+tracing = "0.1"
+tracing-appender = "0.2"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
+url = "2"
+uuid = { version = "1", features = ["serde", "v4"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_Storage_FileSystem",
+] }
+
+[dev-dependencies]
+proptest = "1"
+tempfile = "3"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+panic = "abort"
+strip = "symbols"

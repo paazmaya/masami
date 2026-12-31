@@ -1,0 +1,32 @@
+{
+  "name": "masami",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run --coverage",
+    "test:watch": "vitest",
+    "lint": "oxlint --deny-warnings .",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
+    "@types/node": "25.0.3",
+    "@vitest/coverage-v8": "5.1.2",
+    "oxfmt": "0.85.0",
+    "oxlint": "1.100.0",
+    "typescript": "6.0.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=26 <27"
+  }
+}

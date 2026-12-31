@@ -1,0 +1,28 @@
+Third-party notices
+===================
+
+TinyASR runtime and model files
+-------------------------------
+Apache License 2.0. The complete upstream licence is bundled as
+TinyASR-Apache-2.0.txt. The vendored source revision is
+c2e03f26442ab2e4b9e14c3919a85eede2f86d84.
+
+Silero VAD
+----------
+MIT License. The complete upstream licence is bundled as
+Silero-VAD-MIT.txt.
+
+Training data
+-------------
+TinyASR models were trained primarily on YODAS v3, which is licensed
+CC BY 3.0. The upstream dataset attribution and source information are
+bundled in YODAS-v3-attribution.md. Per-source attributions remain the
+responsibility of the original dataset publishers and are linked there.
+
+Application runtime dependencies
+--------------------------------
+Tauri, cpal, reqwest, rubato, flate2, cap-std, sha2, hound, chrono,
+directories, tracing, serde, uuid, Vite, TypeScript, Vitest, oxlint and
+oxfmt are used under their respective open-source licences as recorded in
+the dependency lockfiles and package metadata. Where a dependency is
+dual-licensed, masami uses the MIT or Apache-2.0 option.

@@ -1,0 +1,4 @@
+YODAS v3 attribution: ESPnet, Creative Commons Attribution 3.0.
+The full dataset card and per-source information are bundled in
+YODAS-v3-attribution.md and are also available at:
+https://huggingface.co/datasets/espnet/yodas3

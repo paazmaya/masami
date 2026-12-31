@@ -1,0 +1,40 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "masami",
+  "version": "0.1.0",
+  "identifier": "dev.paazmaya.masami",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self' asset:; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost https://ipc.localhost; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "devCsp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost https://ipc.localhost ws://127.0.0.1:5173; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "freezePrototype": true,
+      "capabilities": ["settings-window"]
+    },
+    "withGlobalTauri": false
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": ["icons/128x128.png", "icons/icon.icns", "icons/icon.ico"],
+    "publisher": "Juga Paazmaya",
+    "category": "Productivity",
+    "shortDescription": "Private local speech-to-text",
+    "longDescription": "Records the default microphone and transcribes speech locally with TinyASR.",
+    "copyright": "Copyright 2026 Juga Paazmaya",
+    "licenseFile": "../LICENSE",
+    "macOS": {
+      "minimumSystemVersion": "13.0",
+      "infoPlist": "Info.plist",
+      "entitlements": "macos/Entitlements.plist",
+      "exceptionDomain": null
+    }
+  },
+  "plugins": {}
+}

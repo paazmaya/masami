@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>LSUIElement</key>
+  <true/>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>masami records your microphone only after you select Start Listening and transcribes it locally.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>masami saves completed local transcriptions in your selected folder.</string>
+</dict>
+</plist>

@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+  "ignorePatterns": [
+    "src-tauri/target/**",
+    "src/notices/TinyASR-attribution.md",
+    "src/notices/YODAS-v3-attribution.md"
+  ]
+}
