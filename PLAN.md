@@ -15,7 +15,8 @@ The following are explicitly out of scope for the initial release, so that scope
 - Live streaming partial transcriptions during recording (TinyASR supports streaming; the `TranscriptionEngine` abstraction keeps this open for v2).
 - Automatic spoken-language identification (TinyASR's `tinylid` makes this feasible later).
 - Transcript editing, speaker diarisation, and export formats beyond TXT and Markdown.
-- In-app auto-update (a signed updater is a candidate for v2; see section 16).
+- Reusing models from shared Hugging Face Hub caches (planned for v2; see section 21).
+- In-app auto-update (a signed updater is a candidate for v2; see sections 16 and 21).
 - Telemetry or crash reporting to remote services. Crash diagnostics are written to local log files only.
 - Global hotkeys for start/stop.
 
@@ -924,11 +925,32 @@ Write local logs with `tracing` using a documented size and age limit. Log error
 
 ## 16. Platform-specific requirements
 
-**macOS:** Run as a menu-bar application; hide the Dock icon. Use a stable bundle identifier. Include `NSMicrophoneUsageDescription` and the hardened runtime's `com.apple.security.device.audio-input` entitlement. Test microphone and protected Documents access in the signed, notarised build, including permission denial and retry. Support Apple Silicon and package as a `.dmg`.
+### 16.1 Settings webview on all platforms
 
-**Windows:** Run in the notification area and avoid an unnecessary taskbar window. Handle microphone privacy and device enumeration when the OS privacy toggle is off. Resolve Documents through the OS Known Folder API and test redirected Documents. Enable and test long-path handling end to end, including the folder picker and publisher; give an actionable error when the OS, filesystem, or a required API cannot handle a path. Package using the Tauri installer, sign with Authenticode where available, and document SmartScreen warnings for unsigned builds.
+[Tauri uses the platform webview](https://v2.tauri.app/concept/process-model/): WKWebView on macOS, WebView2 on Windows, and WebKitGTK on Linux. Rendering bundled HTML, CSS, and JavaScript is separate from both OS privacy consent and [Tauri capabilities](https://v2.tauri.app/security/capabilities/). Serve the production assets through Tauri's bundled app origin. Match the capability to the Settings window label, register custom commands for allowlisting with the Tauri app manifest, and grant only its required commands and event subscriptions (section 15). The webview never asks for microphone or filesystem access; those operations are native Rust responsibilities.
 
-**Linux:** Support compatible system trays and provide an **Open masami** launcher as in section 5.3. Resolve Documents from the desktop's XDG user directories. Test audio access in the installed package with the supported PulseAudio and PipeWire setups. Package as AppImage or another supported Linux format. Test GNOME with and without AppIndicator and KDE Plasma under Wayland.
+Smoke-test the actual release artifact, not just `tauri dev`: on a clean profile with prerequisites installed and the network disabled, open Settings, render every tab, read settings through IPC, and receive a state event. The window must work with microphone, folder, and notification access unavailable; only the feature that needs the access may be blocked. Report webview initialisation or Settings boot failures with an actionable diagnostic rather than leaving a blank window.
+
+### 16.2 macOS
+
+- **WebKit:** macOS provides [WKWebView](https://developer.apple.com/documentation/webkit/wkwebview); there is no separate WebKit install, privacy prompt, or app entitlement for displaying bundled Settings content. Do not add App Transport Security exceptions, broad `file://` access, or [Hardened Runtime exceptions](https://developer.apple.com/documentation/security/hardened-runtime) for this UI. If Settings is blank, check the packaged asset paths, Content Security Policy, webview startup, and Tauri capability before changing entitlements.
+- **Microphone:** Include [`NSMicrophoneUsageDescription`](https://developer.apple.com/documentation/bundleresources/information-property-list/nsmicrophoneusagedescription) in the app bundle's `Info.plist` and [`com.apple.security.device.audio-input`](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.device.audio-input) in the signed entitlements. Use Tauri's `bundle.macOS.infoPlist` and `bundle.macOS.entitlements` to supply these files. Neither setting grants user consent: [check native audio authorisation and request it if undetermined](https://developer.apple.com/documentation/avfoundation/requesting-authorization-to-capture-and-save-media) on the first explicit Start, before opening the stream. On denial, point to **System Settings → Privacy & Security → Microphone** and recheck on Retry. Opening Settings or downloading a model must not request microphone access.
+- **Files:** Add [`NSDocumentsFolderUsageDescription`](https://developer.apple.com/documentation/bundleresources/information-property-list/nsdocumentsfolderusagedescription) to explain why macOS may prompt when accessing the default Documents destination. Use the native folder picker for other destinations. Test both default and picked paths, including denied access and recovery after relaunch. If access is blocked, point to **Privacy & Security → Files & Folders** or offer another destination; never require Full Disk Access.
+- **Distribution:** Run as a menu-bar app with no Dock icon. Use a stable bundle identifier. Support Apple Silicon and set the minimum macOS version from the tested requirements of WKWebView, `cpal`, and TinyASR. [Sign with Developer ID Application, enable Hardened Runtime, and notarise](https://v2.tauri.app/distribute/sign/macos/); staple the notarisation ticket and test Settings and privacy prompts from the distributed `.dmg`. V1 is a direct distribution, not a Mac App Store App Sandbox build.
+
+### 16.3 Windows
+
+- **Webview:** Use the [Evergreen WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution), not the Edge browser as a prerequisite. Keep Tauri's lightweight [bootstrapper installer mode](https://v2.tauri.app/distribute/windows-installer/#webview2-installation-options) for missing runtimes; document that this repair or first install may need internet. Use `offlineInstaller` if offering a fully offline installer. Test installer behaviour with the runtime already present and with it missing; Settings must work offline after provisioning.
+- **Microphone and files:** As a classic desktop app, use Windows' [microphone privacy settings](https://support.microsoft.com/en-us/windows/privacy/turn-on-app-permissions-for-your-microphone-in-windows), not a WebView2 capture prompt or a packaged-app microphone capability. On denial, guide the user to **Settings → Privacy & security → Microphone**, including **Let desktop apps access your microphone**. Resolve Documents through the Known Folder API. Test redirected Documents and long paths in the picker and publisher; report access and path failures rather than requiring elevation or changing the destination.
+- **Distribution:** Run in the notification area without an unnecessary taskbar window. Test notifications from the installed package, not the development runner. Use the Tauri installer, sign with Authenticode where available, and document SmartScreen warnings for unsigned builds.
+
+### 16.4 Linux
+
+- **Webview and packaging:** Use the [Tauri Linux build prerequisites](https://v2.tauri.app/start/prerequisites/#linux), including WebKitGTK 4.1 development libraries and the Ayatana AppIndicator build dependency for tray support. Build the [AppImage](https://v2.tauri.app/distribute/appimage/#limitations) on the oldest supported base with WebKitGTK 4.1 to avoid raising the glibc requirement unintentionally. Test the packaged WebKitGTK runtime and document any host requirements on clean target distributions.
+- **Microphone and files:** Include the [ALSA build dependency for `cpal`](https://github.com/RustAudio/cpal#linux-build-dependencies). Test native capture under supported PulseAudio and PipeWire sessions as a normal desktop user; do not require root or a browser microphone grant. On access failure, point to the session's input device, mute, or audio service settings. Resolve Documents through XDG user directories and respect user filesystem permissions.
+- **Desktop integration:** Keep the **Open masami** launcher and window fallback (section 5.3). Test GNOME with and without AppIndicator and KDE Plasma under Wayland. Treat unavailable or blocked native notifications as non-fatal; Settings remains the authoritative status surface.
+
+### 16.5 Filesystem compatibility and updates
 
 **Supported filesystems:** Start with tested local filesystems (initial candidates: APFS, NTFS, and ext4). Publish the supported matrix, including relevant case-sensitivity and mount options. Test directory-relative no-replace publication and file-identity reconciliation across restart on each supported filesystem, including the filesystem that holds the recovery spool. Network shares, removable drives, and cloud-backed folders are separate compatibility cases, even when they look local. Do not claim support unless the required operations are verified; if the guarantees cannot be established at preflight or fail at write time, stop with an actionable error rather than falling back to a weaker write.
 
@@ -1089,3 +1111,20 @@ Ship signed or explicitly labelled packages according to section 16. Include all
 ## 20. Recommended development order
 
 Follow the milestones in section 18. Prove the pinned engine and storage primitives first, then prioritise a complete recording, safe save, and interrupted-job recovery over polishing the model library. None of the feasibility shortcuts, such as a preinstalled test pack, substitute for first-run onboarding and explicit language choice in a release.
+
+## 21. Roadmap
+
+### 21.1 Planned for v2: Reuse local Hugging Face models
+
+- In **Speech/Models**, add a **Use shared Hugging Face caches** switch, off by default. When enabled, users can add or remove multiple local Hub cache roots (for example `~/.cache/huggingface/hub`) through the native folder picker. Keep the list when the switch is off, but do not scan or use those folders until it is enabled again. Show unavailable folders and identify which source supplies each available pack.
+- Use a Rust library for the [Hugging Face Hub cache layout](https://huggingface.co/docs/hub/local-cache). Evaluate [`hf-hub`'s local cache API](https://docs.rs/hf-hub/0.4.3/hf_hub/struct.Cache.html) first; verify that the chosen library can find an exact `snapshots/<revision>` entry offline even without a matching `refs` file. Test snapshot symlinks to hashed `blobs/` and ordinary snapshot files on systems where symlinks are unavailable. Use the local cache reader only, without Hub authentication or network calls.
+- Keep the catalogue authoritative: resolve only supported TinyASR artifacts for the pinned repository, revision, and filename. Do not trust mutable refs or hash-shaped blob names as proof of integrity. Follow snapshot links only within the selected cache repository, reject broken or escaping links, and verify the exact bytes loaded against masami's pinned size and SHA-256.
+- Prefer an already verified masami-managed pack, then try the enabled shared roots. Treat shared caches as read-only: removing a root, deleting a masami download, or uninstalling masami must not modify shared files. If another app removes the cache entry or verification fails, show why it cannot be used and offer an explicit download to masami's own cache; do not download automatically.
+
+**Acceptance:** With networking disabled and no masami-managed copy, a supported pack in a configured Hub cache makes its recognition languages available and successfully transcribes a fixture without creating a second persistent model copy. Also test multiple roots, a missing ref, a broken or escaping link, a wrong hash, external removal, and disabling the option without changing shared files.
+
+### 21.2 Candidates for v2
+
+- Live partial transcription during recording.
+- Automatic spoken-language identification.
+- Signed in-app updates (see section 16).
