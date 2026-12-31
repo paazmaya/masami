@@ -83,26 +83,23 @@ impl TranscriptionEngine for TinyAsrEngine {
         {
             return Err(AppError::new("recoveryWavFormatInvalid"));
         }
-        let mut transcription = Transcription::new(&models, language, tinyasr::DEFAULT_BEAM)
-            .map_err(|_| AppError::new("modelLanguageUnsupported"))?;
-        let mut chunk = Vec::with_capacity(16_000);
-        let mut words = Vec::new();
-        for sample in reader.samples::<i16>() {
-            chunk.push(
-                f32::from(sample.map_err(|_| AppError::new("recoveryWavInvalid"))?) / 32_768.0,
-            );
-            if chunk.len() == 16_000 {
-                transcription.push(&chunk);
-                words.extend(transcription.by_ref());
-                chunk.clear();
-            }
+        if !models
+            .langs()
+            .iter()
+            .any(|supported| supported.eq_ignore_ascii_case(language))
+        {
+            return Err(AppError::new("modelLanguageUnsupported"));
         }
-        if !chunk.is_empty() {
-            transcription.push(&chunk);
-            words.extend(transcription.by_ref());
-        }
-        transcription.finish();
-        words.extend(transcription.by_ref());
+        let audio = reader
+            .samples::<i16>()
+            .map(|sample| {
+                sample
+                    .map(|value| f32::from(value) / 32_768.0)
+                    .map_err(|_| AppError::new("recoveryWavInvalid"))
+            })
+            .collect::<AppResult<Vec<_>>>()?;
+        let transcription = Transcription::new(&models, &audio, &[language], tinyasr::DEFAULT_BEAM);
+        let words: Vec<_> = transcription.collect();
         let text = words
             .into_iter()
             .flatten()
